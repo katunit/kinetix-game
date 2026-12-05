@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KINETIX OVERDRIVE // AI Motion Arcade</title>
+
+  <!-- Google Fonts: Orbitron + Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+
+  <!-- MediaPipe Pose & Camera Utilities -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Hidden source video stream -->
+  <video id="input_video" playsinline></video>
+
+  <!-- Main Game & VFX Canvas -->
+  <canvas id="game_canvas"></canvas>
+
+  <!-- Screen Flash Overlay (Impact / Damage / Overdrive) -->
+  <div id="screen_flash" class="screen-flash"></div>
+
+  <!-- Scanline & Vignette Ambience -->
+  <div class="ambient-overlay"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. START / MAIN MENU SCREEN                               -->
+  <!-- ========================================================= -->
+  <section id="start_screen" class="screen active">
+    <div class="glass-panel menu-card">
+      <div class="system-tag">AI POSE TRACKING ENGINE // v2.2</div>
+      <h1 class="game-title">
+        KINETIX <span class="neon-cyan">OVERDRIVE</span>
+      </h1>
+      <p class="game-subtitle">
+        ใช้กล้องหน้าจับการเคลื่อนไหวทั้งตัวแบบ Real-Time บน iPad — ต่อยเป้า ก้มหลบสิ่งกีดขวาง กางแขนบิน ถือไม้ตีหวดกล่อง หรือสะบัดมือฟันผลไม้
+      </p>
+
+      <!-- Mode Selector -->
+      <div class="section-label">เลือกโหมดการเล่น</div>
+      <div class="mode-grid">
+        <button type="button" class="mode-btn selected" data-mode="arcade">
+          <span class="mode-badge">MODE 01</span>
+          <span class="mode-name">CYBER PUNCH & DODGE</span>
+          <span class="mode-desc">ชกเป้าพลังงาน + โยกตัว/ก้มหลบคานเลเซอร์</span>
+        </button>
+
+        <button type="button" class="mode-btn" data-mode="flight">
+          <span class="mode-badge">MODE 02</span>
+          <span class="mode-name">WINGSPAN JET</span>
+          <span class="mode-desc">กางแขนเอียงตัวบังคับเครื่องบินหลบพายุสิ่งกีดขวาง</span>
+        </button>
+
+        <button type="button" class="mode-btn" data-mode="endless">
+          <span class="mode-badge">MODE 03</span>
+          <span class="mode-name">HYPER OVERDRIVE</span>
+          <span class="mode-desc">ความเร็วพุ่งไม่หยุด เน้นความเร็วหมัดและคอมโบสูงสุด</span>
+        </button>
+
+        <button type="button" class="mode-btn" data-mode="batter">
+          <span class="mode-badge">MODE 04</span>
+          <span class="mode-name">BATTER RUN</span>
+          <span class="mode-desc">วิ่งฝ่าทางด่วน ถือไม้ตีฟาดกล่องกระจุย + หลบตัวขวาง</span>
+        </button>
+
+        <button type="button" class="mode-btn" data-mode="fruit">
+          <span class="mode-badge">MODE 05</span>
+          <span class="mode-name">FRUIT SLICE</span>
+          <span class="mode-desc">สะบัดแขน/มือฟันผลไม้พุ่งขึ้นจอผ่าซีก ระวังระเบิด!</span>
+        </button>
+      </div>
+
+      <!-- Difficulty Selector -->
+      <div class="section-label">เลือกระดับความโหด</div>
+      <div class="diff-row">
+        <button type="button" class="diff-btn" data-diff="chill">WARMUP</button>
+        <button type="button" class="diff-btn selected" data-diff="normal">STRIKER</button>
+        <button type="button" class="diff-btn" data-diff="hard">NIGHTMARE</button>
+      </div>
+
+      <!-- Setup Tips -->
+      <div class="setup-tips">
+        <div class="tip-item"><strong>ระยะห่าง:</strong> ถอยห่างจาก iPad ประมาณ 1.5–2 เมตร ให้เห็นช่วงตัวและแขนครบ</div>
+        <div class="tip-item"><strong>แสงไฟ:</strong> เปิดไฟให้สว่างพอ และระวังพื้นที่รอบตัวเวลาออกหมัด เหวี่ยงไม้ตี หรือฟันผลไม้</div>
+      </div>
+
+      <!-- Primary Action Row -->
+      <div class="menu-actions">
+        <button type="button" id="btn_start_game" class="btn-primary">
+          เปิดกล้อง & เริ่มภารกิจ
+        </button>
+        <button type="button" id="btn_toggle_sound_menu" class="btn-secondary">
+          เสียง: เปิด (SYNTH)
+        </button>
+      </div>
+
+      <div class="high-score-bar">
+        <span>BEST SCORE: <strong id="menu_best_score">0</strong></span>
+        <span>MAX COMBO: <strong id="menu_best_combo">0x</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 2. LOADING / CALIBRATION OVERLAY                          -->
+  <!-- ========================================================= -->
+  <section id="loading_screen" class="screen">
+    <div class="glass-panel loading-card">
+      <div class="loader-ring"></div>
+      <h2 id="loading_title">INITIALIZING AI CAMERA...</h2>
+      <p id="loading_desc">กำลังขออนุญาตกล้องหน้าและโหลดโมเดลตรวจจับโครงสร้างร่างกาย</p>
+      <div class="progress-track">
+        <div id="loading_progress_bar" class="progress-fill"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 3. ACTIVE GAMEPLAY HUD                                    -->
+  <!-- ========================================================= -->
+  <hud id="game_hud" class="hud hidden">
+    <!-- Top Bar -->
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="stat-box">
+          <span class="stat-label">SCORE</span>
+          <span id="hud_score" class="stat-value neon-cyan">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">WAVE</span>
+          <span id="hud_wave" class="stat-value">1</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">KCAL</span>
+          <span id="hud_kcal" class="stat-value neon-amber">0.0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="combo_container" class="combo-box hidden">
+          <span id="hud_combo" class="combo-num">0x</span>
+          <span class="combo-text">COMBO</span>
+          <div class="combo-timer-track">
+            <div id="combo_timer_bar" class="combo-timer-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hp-wrapper">
+          <div class="hp-header">
+            <span>SHIELD HP</span>
+            <span id="hud_hp_text">100 / 100</span>
+          </div>
+          <div class="hp-track">
+            <div id="hud_hp_bar" class="hp-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <button type="button" id="btn_mute_hud" class="icon-btn" title="Mute / Unmute">SFX</button>
+        <button type="button" id="btn_pause_game" class="icon-btn" title="Pause">II</button>
+      </div>
+    </div>
+
+    <!-- Center Callout Banner (Wave / Warning / Overdrive) -->
+    <div id="callout_banner" class="callout-banner hidden">
+      <div id="callout_title" class="callout-title">WAVE 2</div>
+      <div id="callout_sub" class="callout-sub">SPEED INCREASED — WATCH OUT FOR LOW BEAMS!</div>
+    </div>
+
+    <!-- Bottom Pose & Action Telemetry -->
+    <div class="hud-bottom">
+      <div class="telemetry-pill">
+        <span class="dot" id="pose_status_dot"></span>
+        <span id="pose_status_text">SEARCHING POSE...</span>
+      </div>
+
+      <div class="telemetry-pill">
+        <span>STANCE: <strong id="stance_readout">NEUTRAL</strong></span>
+      </div>
+
+      <div class="telemetry-pill">
+        <span>PEAK SPEED: <strong id="velocity_readout">0.0</strong></span>
+      </div>
+    </div>
+  </hud>
+
+  <!-- ========================================================= -->
+  <!-- 4. PAUSE OVERLAY                                          -->
+  <!-- ========================================================= -->
+  <section id="pause_screen" class="screen">
+    <div class="glass-panel modal-card">
+      <h2>GAME PAUSED</h2>
+      <p>พักหายใจหรือจัดมุมกล้องให้เรียบร้อย แล้วกดลุยต่อได้เลย</p>
+      <div class="modal-actions">
+        <button type="button" id="btn_resume_game" class="btn-primary">เล่นต่อ</button>
+        <button type="button" id="btn_restart_from_pause" class="btn-secondary">เริ่มรอบใหม่</button>
+        <button type="button" id="btn_quit_to_menu" class="btn-danger">กลับหน้าเมนู</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 5. GAME OVER / SUMMARY SCREEN                             -->
+  <!-- ========================================================= -->
+  <section id="gameover_screen" class="screen">
+    <div class="glass-panel summary-card">
+      <div class="system-tag">MISSION COMPLETE // PERFORMANCE REPORT</div>
+      <h2 id="gameover_headline" class="gameover-title">SYSTEM OVERLOAD</h2>
+      <p id="new_record_badge" class="new-record hidden">NEW HIGH SCORE RECORD!</p>
+
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <span class="summary-label">FINAL SCORE</span>
+          <span id="sum_score" class="summary-val neon-cyan">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">MAX COMBO</span>
+          <span id="sum_combo" class="summary-val neon-pink">0x</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">TARGETS HIT</span>
+          <span id="sum_hits" class="summary-val">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">DODGES</span>
+          <span id="sum_dodges" class="summary-val">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">EST. BURN</span>
+          <span id="sum_kcal" class="summary-val neon-amber">0.0 kcal</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">TIME SURVIVED</span>
+          <span id="sum_time" class="summary-val">00:00</span>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button type="button" id="btn_play_again" class="btn-primary">เล่นอีกครั้ง</button>
+        <button type="button" id="btn_back_menu" class="btn-secondary">เปลี่ยนโหมด</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Core Modules (Ordered Dependency) -->
+  <script src="audio.js"></script>
+  <script src="vfx.js"></script>
+  <script src="pose-engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
